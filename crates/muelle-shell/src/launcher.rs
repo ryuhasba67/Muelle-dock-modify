@@ -473,42 +473,46 @@ pub fn toggle_hidden_icons(anchor: (i32, i32)) {
     CLOSING_FLYOUT.store(false, Ordering::Relaxed);
     FLYOUT_FOCUSED.store(false, Ordering::Relaxed);
     OPENING_HIDDEN_ICONS.store(true, Ordering::Release);
-    tap(&[VK_LWIN, VK_B]);
-    let pressed = Instant::now();
     // The rest waits on its own short-lived thread so the dock never sleeps.
     std::thread::spawn(move || {
-        // Space goes only to the taskbar: in any other window it would press
-        // whatever has the focus there.
-        let taskbar = loop {
-            // SAFETY: Read-only lookup of the foreground window.
-            let front = unsafe { GetForegroundWindow() };
-            if crate::taskbar::is_taskbar(front) {
-                break front;
+        // Press the "^" button itself through UI Automation, which needs no
+        // keyboard focus. Keys are only the fallback.
+        if !invoke_overflow_button().unwrap_or(false) {
+        tap(&[VK_LWIN, VK_B]);
+        let pressed = Instant::now();
+            // Space goes only to the taskbar: in any other window it would press
+            // whatever has the focus there.
+            let taskbar = loop {
+                // SAFETY: Read-only lookup of the foreground window.
+                let front = unsafe { GetForegroundWindow() };
+                if crate::taskbar::is_taskbar(front) {
+                    break front;
+                }
+                if pressed.elapsed() >= HIDDEN_ICONS_FOCUS_WAIT {
+                    OPENING_HIDDEN_ICONS.store(false, Ordering::Relaxed);
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            };
+            // Let the taskbar thread finish processing Win+B's focus transition
+            // without waiting a fixed quarter-second when Explorer already answered.
+            // SAFETY: Bounded ping on a live window handle; no pointers cross processes.
+            unsafe {
+                let _ = SendMessageTimeoutW(
+                    taskbar,
+                    WM_NULL,
+                    WPARAM(0),
+                    LPARAM(0),
+                    SMTO_ABORTIFHUNG,
+                    100,
+                    None,
+                );
             }
-            if pressed.elapsed() >= HIDDEN_ICONS_FOCUS_WAIT {
-                OPENING_HIDDEN_ICONS.store(false, Ordering::Relaxed);
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        };
-        // Let the taskbar thread finish processing Win+B's focus transition
-        // without waiting a fixed quarter-second when Explorer already answered.
-        // SAFETY: Bounded ping on a live window handle; no pointers cross processes.
-        unsafe {
-            let _ = SendMessageTimeoutW(
-                taskbar,
-                WM_NULL,
-                WPARAM(0),
-                LPARAM(0),
-                SMTO_ABORTIFHUNG,
-                100,
-                None,
-            );
+            std::thread::sleep(HIDDEN_ICONS_SETTLE.saturating_sub(pressed.elapsed()));
+            // The show event identifies the actual instance. A retained, hidden
+            // panel from another display must not take ownership of the veil.
+            tap(&[VK_SPACE]);
         }
-        std::thread::sleep(HIDDEN_ICONS_SETTLE.saturating_sub(pressed.elapsed()));
-        // The show event identifies the actual instance. A retained, hidden
-        // panel from another display must not take ownership of the veil.
-        tap(&[VK_SPACE]);
         let (veil_duration, fade_duration) =
             hidden_icons_timings(crate::system::animations_enabled());
         let until = Instant::now() + HIDDEN_ICONS_HOLD;
@@ -553,6 +557,81 @@ pub fn toggle_hidden_icons(anchor: (i32, i32)) {
         }
         OPENING_HIDDEN_ICONS.store(false, Ordering::Relaxed);
     });
+}
+
+/// Invokes the taskbar's "^" button: the leftmost `SystemTrayIcon` element.
+/// `Ok(false)` when it cannot be found or pressed.
+fn invoke_overflow_button() -> windows::core::Result<bool> {
+    use windows::Win32::{
+        System::Com::{
+            CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
+            CoUninitialize,
+        },
+        UI::{
+            Accessibility::*,
+            WindowsAndMessaging::{EnumChildWindows, FindWindowW},
+        },
+    };
+    unsafe extern "system" fn child(window: HWND, data: LPARAM) -> windows::core::BOOL {
+        // SAFETY: `data` is the vector below, alive during the enumeration.
+        let found = unsafe { &mut *(data.0 as *mut Vec<isize>) };
+        found.push(window.0 as isize);
+        true.into()
+    }
+    fn press() -> windows::core::Result<bool> {
+        // SAFETY: COM is initialized on this thread; objects stay on it.
+        unsafe {
+            let automation: IUIAutomation =
+                CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER)?;
+            let condition = automation.CreatePropertyCondition(
+                UIA_AutomationIdPropertyId,
+                &"SystemTrayIcon".into(),
+            )?;
+            let taskbar = FindWindowW(windows::core::w!("Shell_TrayWnd"), None)?;
+            let mut windows = Vec::<isize>::new();
+            let _ = EnumChildWindows(
+                Some(taskbar),
+                Some(child),
+                LPARAM((&raw mut windows) as isize),
+            );
+            for window in windows {
+                let Ok(root) = automation.ElementFromHandle(HWND(window as _)) else {
+                    continue;
+                };
+                let Ok(nodes) = root.FindAll(TreeScope_Descendants, &condition) else {
+                    continue;
+                };
+                let mut leftmost: Option<(i32, IUIAutomationElement)> = None;
+                for index in 0..nodes.Length()? {
+                    let element = nodes.GetElement(index)?;
+                    let left = element.CurrentBoundingRectangle()?.left;
+                    if leftmost.as_ref().is_none_or(|(best, _)| left < *best) {
+                        leftmost = Some((left, element));
+                    }
+                }
+                let Some((_, button)) = leftmost else {
+                    continue;
+                };
+                if let Ok(invoke) = button
+                    .GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId)
+                {
+                    invoke.Invoke()?;
+                } else {
+                    button
+                        .GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId)?
+                        .Toggle()?;
+                }
+                return Ok(true);
+            }
+            Ok(false)
+        }
+    }
+    // SAFETY: Paired with the uninitialize below on the same thread.
+    unsafe { CoInitializeEx(None, COINIT_MULTITHREADED).ok()? };
+    let pressed = press();
+    // SAFETY: Every COM object was dropped inside `press`.
+    unsafe { CoUninitialize() };
+    pressed
 }
 
 /// The hidden-icons flyout Muelle opened, and the arrow it hangs under.
