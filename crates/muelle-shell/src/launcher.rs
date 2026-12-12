@@ -975,7 +975,17 @@ fn keep_under(flyout: HWND, (center, top): (i32, i32)) {
     let (left, top) = panels::position(
         screen,
         (width, rect.bottom - rect.top),
-        (center, top - inset),
+        (center, {
+            // An anchor in the lower half is a click on the bottom dock: the
+            // flyout then sits above it instead of hanging under it.
+            if top > (screen.top + screen.bottom) / 2 {
+                // SAFETY: Read-only; 0 for a window that is gone.
+                let dpi = unsafe { GetDpiForWindow(flyout) } as i32;
+                top - 70 * dpi / 96 - (rect.bottom - rect.top) + inset
+            } else {
+                top - inset
+            }
+        }),
         HIDDEN_ICONS_MARGIN,
     );
     if (rect.left, rect.top) == (left, top) {
