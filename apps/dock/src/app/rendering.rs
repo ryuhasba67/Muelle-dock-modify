@@ -163,9 +163,27 @@ impl App {
         }
         // Status buttons: hidden tray icons, network, sound output.
         entries.push(separator());
-        for id in ["muelle:status:tray", "muelle:status:network", "muelle:status:sound"] {
-            entries.push(icon(id, Role::Start, false));
-        }
+        // The id carries the volume step, so a change redraws the speaker.
+        let step = match muelle_shell::audio_output::volume() {
+            Some((0, _)) | Some((_, true)) | None => "muted",
+            Some((1..=33, _)) => "low",
+            Some((34..=66, _)) => "mid",
+            Some(_) => "high",
+        };
+        entries.push(icon("muelle:status:tray", Role::Start, false));
+        entries.push(icon(&format!("muelle:status:sound:{step}"), Role::Start, false));
+        static VOLUME_WATCH: std::sync::Once = std::sync::Once::new();
+        VOLUME_WATCH.call_once(|| {
+            // SAFETY: A repeating timer on the dock's own window.
+            unsafe {
+                windows::Win32::UI::WindowsAndMessaging::SetTimer(
+                    Some(self.input),
+                    0x5643,
+                    700,
+                    None,
+                );
+            }
+        });
         // Hiding fixed items can leave a section empty. Never leave loose dividers.
         let mut previous_separator = true;
         entries.retain(|entry| {

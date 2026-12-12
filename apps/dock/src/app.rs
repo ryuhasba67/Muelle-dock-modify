@@ -456,6 +456,8 @@ pub(crate) enum Outside {
     OpenStart,
     /// One of the status buttons (tray, network, sound).
     OpenStatus(String),
+    /// The speaker button's popup.
+    SoundMenu(crate::gfx::Gfx),
     Activate(Vec<isize>),
     Minimize(Vec<isize>),
     EndTask(PreparedEndTask),

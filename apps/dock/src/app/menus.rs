@@ -33,6 +33,59 @@ use super::{
     shorten, system_menu, window_of, with_app, with_app_then,
 };
 
+/// Volume and output devices, in Muelle's own menu, where the click was.
+fn sound_menu(gfx: &crate::gfx::Gfx) {
+    use muelle_shell::audio_output as audio;
+    let mut anchor = windows::Win32::Foundation::POINT::default();
+    // SAFETY: Writes the pointer position into a local.
+    let _ = unsafe { windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut anchor) };
+    let item = |command, label: String, checked| MenuItem::Action {
+        command,
+        label,
+        checked,
+        enabled: true,
+        icon: None,
+    };
+    let (percent, muted) = audio::volume().unwrap_or((0, false));
+    let devices = audio::devices();
+    let mut items = vec![MenuItem::Header(format!("Volume {percent}%").into())];
+    for level in [100u8, 75, 50, 25] {
+        items.push(item(200 + u32::from(level), format!("{level}%"), percent == level));
+    }
+    items.push(item(100, "Mute".to_owned(), muted));
+    items.push(MenuItem::Separator);
+    items.push(MenuItem::Header("Output".to_owned().into()));
+    for (command, device) in (1..).zip(&devices) {
+        items.push(item(command, device.name.clone(), device.current));
+    }
+    let owner = HWND(MAIN_WINDOW.load(Ordering::Relaxed) as *mut _);
+    with_app("abrir menú", |app| {
+        app.menu_open = true;
+        app.render()
+    });
+    let chosen = menu::show(
+        gfx,
+        owner,
+        &items,
+        anchor,
+        crate::appearance::current(),
+        menu::Placement::Above,
+    );
+    with_app("menú cerrado", App::after_menu);
+    match chosen {
+        Some(100) => audio::toggle_mute(),
+        Some(command @ 200..=300) => audio::set_volume((command - 200) as u8),
+        Some(command) => {
+            if let Some(device) = devices.get(command as usize - 1)
+                && let Err(error) = audio::set_default(&device.id)
+            {
+                muelle_shell::log::line(&format!("audio output: {error}"));
+            }
+        }
+        None => {}
+    }
+}
+
 pub(super) fn run_outside(outside: Outside) {
     let submit = |action| {
         let result = shell_work::dispatch(action);
@@ -44,6 +97,7 @@ pub(super) fn run_outside(outside: Outside) {
     match outside {
         Outside::Open(id) => submit(ShellAction::Open { id }),
         Outside::OpenStart => launcher::open_start_menu(),
+        Outside::SoundMenu(gfx) => sound_menu(&gfx),
         Outside::OpenStatus(id) => match id.as_str() {
             "muelle:status:tray" => {
                 let mut point = windows::Win32::Foundation::POINT::default();
@@ -53,7 +107,6 @@ pub(super) fn run_outside(outside: Outside) {
                 };
                 launcher::toggle_hidden_icons((point.x, point.y));
             }
-            "muelle:status:network" => launcher::open_network_list(),
             _ => launcher::open_sound_output(),
         },
         Outside::Activate(windows) => launcher::activate(&windows),

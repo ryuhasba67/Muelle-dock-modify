@@ -1,3 +1,4 @@
+pub mod audio_output;
 pub mod accessories;
 pub mod app_badges;
 pub mod appbar;

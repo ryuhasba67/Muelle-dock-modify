@@ -132,8 +132,10 @@ impl App {
             if let Some(kind) = id.strip_prefix("muelle:status:") {
                 let (glyph, name) = match kind {
                     "tray" => ('\u{E70E}', "Hidden icons"),
-                    "network" => ('\u{E701}', "Network"),
-                    _ => ('\u{E995}', "Sound output"),
+                    "sound:muted" => ('\u{E74F}', "Sound"),
+                    "sound:low" => ('\u{E993}', "Sound"),
+                    "sound:mid" => ('\u{E994}', "Sound"),
+                    _ => ('\u{E995}', "Sound"),
                 };
                 let icon = self.gfx.status_brush(wanted, glyph, light).ok();
                 let label = self.gfx.label_brush(name, scale, light, edge).ok();

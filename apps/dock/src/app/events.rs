@@ -754,6 +754,9 @@ pub(super) unsafe extern "system" fn wndproc(
     l: LPARAM,
 ) -> LRESULT {
     match msg {
+        WM_TIMER if w.0 == 0x5643 => {
+            with_app("volumen", App::refresh);
+        }
         WM_TIMER if w.0 == super::backdrops::STARTUP_TIMER => {
             with_app(
                 "recuperación inicial del cristal",
