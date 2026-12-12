@@ -1,0 +1,32 @@
+name: Fork build
+on:
+  push:
+    branches: [feature/pinned-apps]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/settings/pnpm-lock.yaml
+      - uses: Swatinem/rust-cache@v2
+      - name: Install settings dependencies
+        working-directory: apps/settings
+        run: pnpm install --frozen-lockfile
+      - name: Build installer
+        shell: pwsh
+        run: ./scripts/build-installer.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: muelle-setup
+          path: target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error

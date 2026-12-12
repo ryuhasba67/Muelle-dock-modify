@@ -1134,6 +1134,54 @@ impl Gfx {
         })
     }
 
+    /// A small monochrome glyph on a clear tile, for the status buttons.
+    pub fn status_brush(
+        &self,
+        side: u32,
+        glyph: char,
+        light: bool,
+    ) -> Result<CompositionSurfaceBrush> {
+        let size = side as f32;
+        // SAFETY: The format lives for the drawing below.
+        let format = unsafe {
+            let format = self.dwrite.CreateTextFormat(
+                icon_font(),
+                None,
+                DWRITE_FONT_WEIGHT_NORMAL,
+                DWRITE_FONT_STYLE_NORMAL,
+                DWRITE_FONT_STRETCH_NORMAL,
+                size * 0.46,
+                w!(""),
+            )?;
+            format.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER)?;
+            format.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)?;
+            format
+        };
+        self.draw(side, side, |dc| {
+            let area = D2D_RECT_F {
+                left: 0.0,
+                top: 0.0,
+                right: size,
+                bottom: size,
+            };
+            let shade = if light { 0.1 } else { 1.0 };
+            // SAFETY: The brush, format and text live for the drawing call.
+            unsafe {
+                let ink = dc.CreateSolidColorBrush(&rgb(shade, shade, shade, 1.0), None)?;
+                let mut units = [0u16; 2];
+                dc.DrawText(
+                    glyph.encode_utf16(&mut units),
+                    &format,
+                    &area,
+                    &ink,
+                    D2D1_DRAW_TEXT_OPTIONS_NONE,
+                    DWRITE_MEASURING_MODE_NATURAL,
+                );
+            }
+            Ok(())
+        })
+    }
+
     pub fn start_brush(&self, side: u32) -> Result<CompositionSurfaceBrush> {
         let size = side as f32;
         self.draw(side, side, |dc| {

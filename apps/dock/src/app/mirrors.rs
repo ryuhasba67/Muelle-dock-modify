@@ -630,6 +630,7 @@ impl App {
         };
         Ok(match role {
             Role::App => self.click_app_on(id, Some(screen)),
+            Role::Start if id.starts_with("muelle:status:") => Some(Outside::OpenStatus(id)),
             Role::Start => Some(Outside::OpenStart),
             Role::Window => window_of(&id).and_then(|w| self.activating(vec![w])),
             Role::Folder | Role::PinnedFolder | Role::Trash | Role::Shortcuts => {

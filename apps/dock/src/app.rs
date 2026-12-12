@@ -454,6 +454,8 @@ fn window_of(id: &str) -> Option<isize> {
 pub(crate) enum Outside {
     Open(String),
     OpenStart,
+    /// One of the status buttons (tray, network, sound).
+    OpenStatus(String),
     Activate(Vec<isize>),
     Minimize(Vec<isize>),
     EndTask(PreparedEndTask),

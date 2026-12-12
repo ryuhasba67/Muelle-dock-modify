@@ -1,0 +1,227 @@
+From 285db6c1ccb2bb21bc5d217e23e6bebab27973fb Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 12 Dec 2026 16:54:48 +0000
+Subject: [PATCH] feat(dock): hidden tray icons, network and sound output
+ buttons
+
+---
+ apps/dock/src/app.rs                |  2 ++
+ apps/dock/src/app/assets.rs         | 21 ++++++++++++-
+ apps/dock/src/app/input.rs          |  1 +
+ apps/dock/src/app/menus.rs          | 15 ++++++++-
+ apps/dock/src/app/mirrors.rs        |  1 +
+ apps/dock/src/app/rendering.rs      |  5 +++
+ apps/dock/src/gfx.rs                | 48 +++++++++++++++++++++++++++++
+ crates/muelle-shell/src/launcher.rs |  5 +++
+ 8 files changed, 96 insertions(+), 2 deletions(-)
+
+diff --git a/apps/dock/src/app.rs b/apps/dock/src/app.rs
+index e488859..4422118 100644
+--- a/apps/dock/src/app.rs
++++ b/apps/dock/src/app.rs
+@@ -454,6 +454,8 @@ fn window_of(id: &str) -> Option<isize> {
+ pub(crate) enum Outside {
+     Open(String),
+     OpenStart,
++    /// One of the status buttons (tray, network, sound).
++    OpenStatus(String),
+     Activate(Vec<isize>),
+     Minimize(Vec<isize>),
+     EndTask(PreparedEndTask),
+diff --git a/apps/dock/src/app/assets.rs b/apps/dock/src/app/assets.rs
+index 272d84a..0e3c6dd 100644
+--- a/apps/dock/src/app/assets.rs
++++ b/apps/dock/src/app/assets.rs
+@@ -107,7 +107,7 @@ impl App {
+             } else {
+                 ""
+             };
+-            let visual = if id == START_ID || window_of(id).is_some() {
++            let visual = if id == START_ID || id.starts_with("muelle:status:") || window_of(id).is_some() {
+                 None
+             } else {
+                 self.icons.get(id, variant)
+@@ -129,6 +129,25 @@ impl App {
+                 );
+                 continue;
+             }
++            if let Some(kind) = id.strip_prefix("muelle:status:") {
++                let (glyph, name) = match kind {
++                    "tray" => ('\u{E70E}', "Hidden icons"),
++                    "network" => ('\u{E701}', "Network"),
++                    _ => ('\u{E995}', "Sound output"),
++                };
++                let icon = self.gfx.status_brush(wanted, glyph, light).ok();
++                let label = self.gfx.label_brush(name, scale, light, edge).ok();
++                self.assets.insert(
++                    id.clone(),
++                    Asset {
++                        icon,
++                        label,
++                        label_text: name.to_owned(),
++                        drawn_for: Vec::new(),
++                    },
++                );
++                continue;
++            }
+             if id == START_ID {
+                 let icon = self.gfx.start_brush(wanted).ok();
+                 let label_text = text().start.to_owned();
+diff --git a/apps/dock/src/app/input.rs b/apps/dock/src/app/input.rs
+index ea5cf65..6f2c31f 100644
+--- a/apps/dock/src/app/input.rs
++++ b/apps/dock/src/app/input.rs
+@@ -362,6 +362,7 @@ impl App {
+                 }
+                 None
+             }
++            Role::Start if id.starts_with("muelle:status:") => Some(Outside::OpenStatus(id)),
+             Role::Start => Some(Outside::OpenStart),
+             Role::Window => window_of(&id).and_then(|hwnd| self.activating(vec![hwnd])),
+             Role::Shortcuts => self.folder_menu(id)?,
+diff --git a/apps/dock/src/app/menus.rs b/apps/dock/src/app/menus.rs
+index b581b51..feb6a26 100644
+--- a/apps/dock/src/app/menus.rs
++++ b/apps/dock/src/app/menus.rs
+@@ -44,6 +44,18 @@ pub(super) fn run_outside(outside: Outside) {
+     match outside {
+         Outside::Open(id) => submit(ShellAction::Open { id }),
+         Outside::OpenStart => launcher::open_start_menu(),
++        Outside::OpenStatus(id) => match id.as_str() {
++            "muelle:status:tray" => {
++                let mut point = windows::Win32::Foundation::POINT::default();
++                // SAFETY: Writes the pointer position into a local.
++                let _ = unsafe {
++                    windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut point)
++                };
++                launcher::toggle_hidden_icons((point.x, point.y));
++            }
++            "muelle:status:network" => launcher::open_network_list(),
++            _ => launcher::open_sound_output(),
++        },
+         Outside::Activate(windows) => launcher::activate(&windows),
+         Outside::Minimize(windows) => launcher::minimize(&windows),
+         Outside::Reveal(path) => submit(ShellAction::Reveal { path }),
+@@ -653,7 +665,7 @@ impl App {
+                 });
+             }
+         }
+-        if fixed_item_preference(role).is_some() {
++        if fixed_item_preference(role).is_some() && !id.starts_with("muelle:status:") {
+             items.push(MenuItem::Separator);
+             items.push(MenuItem::action(CMD_HIDE_FIXED, t.remove_from_dock));
+         }
+@@ -708,6 +720,7 @@ impl App {
+                 self.refresh()?;
+                 None
+             }
++            CMD_OPEN if id.starts_with("muelle:status:") => Some(Outside::OpenStatus(id.clone())),
+             CMD_OPEN if role == Role::Start => Some(Outside::OpenStart),
+             CMD_OPEN if role == Role::Window => {
+                 window_of(&id).and_then(|hwnd| self.activating(vec![hwnd]))
+diff --git a/apps/dock/src/app/mirrors.rs b/apps/dock/src/app/mirrors.rs
+index a629bcd..78c71c8 100644
+--- a/apps/dock/src/app/mirrors.rs
++++ b/apps/dock/src/app/mirrors.rs
+@@ -630,6 +630,7 @@ impl App {
+         };
+         Ok(match role {
+             Role::App => self.click_app_on(id, Some(screen)),
++            Role::Start if id.starts_with("muelle:status:") => Some(Outside::OpenStatus(id)),
+             Role::Start => Some(Outside::OpenStart),
+             Role::Window => window_of(&id).and_then(|w| self.activating(vec![w])),
+             Role::Folder | Role::PinnedFolder | Role::Trash | Role::Shortcuts => {
+diff --git a/apps/dock/src/app/rendering.rs b/apps/dock/src/app/rendering.rs
+index 5fe87c5..1cbe651 100644
+--- a/apps/dock/src/app/rendering.rs
++++ b/apps/dock/src/app/rendering.rs
+@@ -161,6 +161,11 @@ impl App {
+         if self.config.show_trash {
+             entries.push(icon(recycle_bin::PARSING_NAME, Role::Trash, false));
+         }
++        // Status buttons: hidden tray icons, network, sound output.
++        entries.push(separator());
++        for id in ["muelle:status:tray", "muelle:status:network", "muelle:status:sound"] {
++            entries.push(icon(id, Role::Start, false));
++        }
+         // Hiding fixed items can leave a section empty. Never leave loose dividers.
+         let mut previous_separator = true;
+         entries.retain(|entry| {
+diff --git a/apps/dock/src/gfx.rs b/apps/dock/src/gfx.rs
+index 597a8e4..49064de 100644
+--- a/apps/dock/src/gfx.rs
++++ b/apps/dock/src/gfx.rs
+@@ -1134,6 +1134,54 @@ impl Gfx {
+         })
+     }
+ 
++    /// A small monochrome glyph on a clear tile, for the status buttons.
++    pub fn status_brush(
++        &self,
++        side: u32,
++        glyph: char,
++        light: bool,
++    ) -> Result<CompositionSurfaceBrush> {
++        let size = side as f32;
++        // SAFETY: The format lives for the drawing below.
++        let format = unsafe {
++            let format = self.dwrite.CreateTextFormat(
++                icon_font(),
++                None,
++                DWRITE_FONT_WEIGHT_NORMAL,
++                DWRITE_FONT_STYLE_NORMAL,
++                DWRITE_FONT_STRETCH_NORMAL,
++                size * 0.46,
++                w!(""),
++            )?;
++            format.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER)?;
++            format.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)?;
++            format
++        };
++        self.draw(side, side, |dc| {
++            let area = D2D_RECT_F {
++                left: 0.0,
++                top: 0.0,
++                right: size,
++                bottom: size,
++            };
++            let shade = if light { 0.1 } else { 1.0 };
++            // SAFETY: The brush, format and text live for the drawing call.
++            unsafe {
++                let ink = dc.CreateSolidColorBrush(&rgb(shade, shade, shade, 1.0), None)?;
++                let mut units = [0u16; 2];
++                dc.DrawText(
++                    glyph.encode_utf16(&mut units),
++                    &format,
++                    &area,
++                    &ink,
++                    D2D1_DRAW_TEXT_OPTIONS_NONE,
++                    DWRITE_MEASURING_MODE_NATURAL,
++                );
++            }
++            Ok(())
++        })
++    }
++
+     pub fn start_brush(&self, side: u32) -> Result<CompositionSurfaceBrush> {
+         let size = side as f32;
+         self.draw(side, side, |dc| {
+diff --git a/crates/muelle-shell/src/launcher.rs b/crates/muelle-shell/src/launcher.rs
+index b88d3b7..ae3b885 100644
+--- a/crates/muelle-shell/src/launcher.rs
++++ b/crates/muelle-shell/src/launcher.rs
+@@ -384,6 +384,11 @@ pub fn open_power_settings() {
+ /// The list of available networks, as the Wi-Fi icon shows it on macOS,
+ /// instead of all of quick settings (which the control center icon already
+ /// opens, issue #55). Falls back to quick settings if the URI is unavailable.
++pub fn open_sound_output() {
++    // Windows 11 sound output flyout.
++    tap(&[VK_LWIN, VK_LCONTROL, VK_V]);
++}
++
+ pub fn open_network_list() {
+     if open("ms-availablenetworks:").is_err() {
+         open_quick_settings();
+-- 
+2.43.0
+

@@ -362,6 +362,7 @@ impl App {
                 }
                 None
             }
+            Role::Start if id.starts_with("muelle:status:") => Some(Outside::OpenStatus(id)),
             Role::Start => Some(Outside::OpenStart),
             Role::Window => window_of(&id).and_then(|hwnd| self.activating(vec![hwnd])),
             Role::Shortcuts => self.folder_menu(id)?,

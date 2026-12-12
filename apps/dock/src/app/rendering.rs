@@ -161,6 +161,11 @@ impl App {
         if self.config.show_trash {
             entries.push(icon(recycle_bin::PARSING_NAME, Role::Trash, false));
         }
+        // Status buttons: hidden tray icons, network, sound output.
+        entries.push(separator());
+        for id in ["muelle:status:tray", "muelle:status:network", "muelle:status:sound"] {
+            entries.push(icon(id, Role::Start, false));
+        }
         // Hiding fixed items can leave a section empty. Never leave loose dividers.
         let mut previous_separator = true;
         entries.retain(|entry| {

@@ -107,7 +107,7 @@ impl App {
             } else {
                 ""
             };
-            let visual = if id == START_ID || window_of(id).is_some() {
+            let visual = if id == START_ID || id.starts_with("muelle:status:") || window_of(id).is_some() {
                 None
             } else {
                 self.icons.get(id, variant)
@@ -124,6 +124,25 @@ impl App {
                         icon: None,
                         label,
                         label_text: title,
+                        drawn_for: Vec::new(),
+                    },
+                );
+                continue;
+            }
+            if let Some(kind) = id.strip_prefix("muelle:status:") {
+                let (glyph, name) = match kind {
+                    "tray" => ('\u{E70E}', "Hidden icons"),
+                    "network" => ('\u{E701}', "Network"),
+                    _ => ('\u{E995}', "Sound output"),
+                };
+                let icon = self.gfx.status_brush(wanted, glyph, light).ok();
+                let label = self.gfx.label_brush(name, scale, light, edge).ok();
+                self.assets.insert(
+                    id.clone(),
+                    Asset {
+                        icon,
+                        label,
+                        label_text: name.to_owned(),
                         drawn_for: Vec::new(),
                     },
                 );

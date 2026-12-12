@@ -44,6 +44,18 @@ pub(super) fn run_outside(outside: Outside) {
     match outside {
         Outside::Open(id) => submit(ShellAction::Open { id }),
         Outside::OpenStart => launcher::open_start_menu(),
+        Outside::OpenStatus(id) => match id.as_str() {
+            "muelle:status:tray" => {
+                let mut point = windows::Win32::Foundation::POINT::default();
+                // SAFETY: Writes the pointer position into a local.
+                let _ = unsafe {
+                    windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut point)
+                };
+                launcher::toggle_hidden_icons((point.x, point.y));
+            }
+            "muelle:status:network" => launcher::open_network_list(),
+            _ => launcher::open_sound_output(),
+        },
         Outside::Activate(windows) => launcher::activate(&windows),
         Outside::Minimize(windows) => launcher::minimize(&windows),
         Outside::Reveal(path) => submit(ShellAction::Reveal { path }),
@@ -653,7 +665,7 @@ impl App {
                 });
             }
         }
-        if fixed_item_preference(role).is_some() {
+        if fixed_item_preference(role).is_some() && !id.starts_with("muelle:status:") {
             items.push(MenuItem::Separator);
             items.push(MenuItem::action(CMD_HIDE_FIXED, t.remove_from_dock));
         }
@@ -708,6 +720,7 @@ impl App {
                 self.refresh()?;
                 None
             }
+            CMD_OPEN if id.starts_with("muelle:status:") => Some(Outside::OpenStatus(id.clone())),
             CMD_OPEN if role == Role::Start => Some(Outside::OpenStart),
             CMD_OPEN if role == Role::Window => {
                 window_of(&id).and_then(|hwnd| self.activating(vec![hwnd]))

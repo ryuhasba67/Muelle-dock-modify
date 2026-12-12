@@ -384,6 +384,11 @@ pub fn open_power_settings() {
 /// The list of available networks, as the Wi-Fi icon shows it on macOS,
 /// instead of all of quick settings (which the control center icon already
 /// opens, issue #55). Falls back to quick settings if the URI is unavailable.
+pub fn open_sound_output() {
+    // Windows 11 sound output flyout.
+    tap(&[VK_LWIN, VK_LCONTROL, VK_V]);
+}
+
 pub fn open_network_list() {
     if open("ms-availablenetworks:").is_err() {
         open_quick_settings();
