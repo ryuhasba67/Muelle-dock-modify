@@ -17,12 +17,17 @@ mod hotkey;
 mod icons;
 mod index;
 pub mod input;
+mod launchpad;
+mod mirror;
 mod render;
 mod search;
 mod shell;
+mod state;
 mod strings;
 mod surface;
 pub mod textfield;
+mod uninstall;
+mod winkey;
 
 pub use app::run;
 

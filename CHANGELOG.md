@@ -6,10 +6,81 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [Unreleased]
+
+### English
+
+- A Launchpad, chosen under Settings → Search → Search style: a full-screen grid
+  of all apps with a search field, Pinned, Recommended, the user and the power
+  button, opened from a new dock icon. Hold the left button, or right-click, on
+  an app, file or result for its options: open, run as administrator, open its
+  location, pin, hide or uninstall it; a held app sinks and springs up.
+- With a Launchpad style, Settings → Search can have a tap of the Windows key
+  open it instead of Start. Windows shortcuts keep working, and Ctrl+Esc still
+  opens Start.
+- One Icon style for the Dock and Launchpad, in Settings → Dock:
+  each app's own icon, or the same tile for all of them in light, dark, or
+  tinted glass in the Windows accent or a colour of your own.
+- Launchpad opens over your wallpaper, animated ones such as Wallpaper
+  Engine's included, blurred or sharp and dimmed to taste: Settings → Search.
+
+### Español
+
+- Un Launchpad, que se elige en Ajustes → Búsqueda → Estilo de búsqueda: una
+  cuadrícula a pantalla completa con todas las aplicaciones, un campo de
+  búsqueda, Ancladas, Recomendado, el usuario y el botón de encendido, abierta
+  desde un icono nuevo del dock. Mantener pulsado o hacer clic derecho sobre una
+  aplicación, archivo o resultado muestra sus opciones: abrir, ejecutar como
+  administrador, abrir su ubicación, anclar, ocultar o desinstalar.
+- Con un estilo con Launchpad, en Ajustes → Búsqueda se puede hacer que la tecla
+  Windows, pulsada sola, lo abra en vez de Inicio. Los atajos de Windows siguen
+  funcionando y Ctrl+Esc abre Inicio.
+- Un solo Estilo de los iconos para el Dock y Launchpad, en Ajustes →
+  Dock: el icono de cada app, o el mismo fondo para todas en claro,
+  oscuro o cristal teñido con el color de énfasis de Windows o el que elijas.
+- Launchpad se abre sobre tu fondo de pantalla, también los animados como los
+  de Wallpaper Engine, difuminado o nítido y atenuado al gusto: Ajustes →
+  Búsqueda.
+
+- The menu bar's network icon opens a menu under it, as the Wi-Fi menu does
+  on macOS: the network you are connected through and whether it reaches the
+  internet, then *Other Networks…* and *Network Settings…*. *Other
+  Networks…* shows the Wi-Fi networks in the same menu, in the order of
+  Windows' own list: a switch to turn Wi-Fi on or off, the connected network
+  with *Disconnect*, the networks in range, and Windows' Wi-Fi settings.
+  Clicking a saved or open network joins it; a new secured network opens
+  Windows' list to ask for its password. The icon used to open Windows' list
+  at the bottom of the screen.
+
+- El icono de red de la barra superior abre un menú bajo él, como el menú
+  Wi-Fi de macOS: la red por la que estás conectado y si llega a internet, y
+  después *Otras redes…* y *Configuración de red…*. *Otras redes…* muestra
+  las redes Wi-Fi en el mismo menú, en el orden de la lista de Windows: un
+  interruptor para activar o desactivar el Wi-Fi, la red conectada con
+  *Desconectar*, las redes al alcance y la configuración Wi-Fi de Windows.
+  Al pulsar una red guardada o abierta se conecta; una red protegida nueva
+  abre la lista de Windows para pedir su contraseña. Antes el icono abría la
+  lista de Windows al pie de la pantalla.
+  
 ## [0.1.38]
 
 ### English
 
+- Right-click the menu bar's speaker to choose where the sound goes and which
+  microphone records, as the taskbar's sound flyout did: useful when Windows
+  does not switch to headphones by itself.
+- Click the menu bar's battery to choose Windows' power mode (best power
+  efficiency, balanced or best performance), as the taskbar's battery flyout
+  did on Windows 10. With a power plan other than Balanced, where Windows
+  offers no modes, it opens the battery settings as before.
+- Uniform icons, as on macOS: every app, folder and the Trash can sit on the
+  same rounded tile as Start, lit from above with a soft shadow, the art
+  centered and sized alike (Settings → Dock → Icon style). Art in one color
+  becomes a white glyph on a vivid tile of that color; any other art keeps
+  its colors on a white tile; icons that are already a square fill their
+  tile instead of being framed. Right-click an icon → Icon color to pick
+  another color, any color, or no tile for that app. Choosing a color
+  redraws that icon alone (#195).
 - The weather card in the Dock can be compact: only the temperature and the
   sky, in a shorter card (Settings → Dock → Weather → Compact). A side Dock
   already drew it compact (#198).
@@ -21,6 +92,23 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### Español
 
+- Clic derecho en el altavoz de la barra superior para elegir por dónde sale
+  el sonido y qué micrófono graba, como en el panel de sonido de la barra de
+  tareas: útil cuando Windows no cambia solo a los auriculares.
+- Clic en la batería de la barra superior para elegir el modo de energía de
+  Windows (máxima eficiencia, equilibrado o máximo rendimiento), como en el
+  panel de batería de la barra de tareas de Windows 10. Con un plan de
+  energía que no sea Equilibrado, donde Windows no ofrece modos, abre la
+  configuración de batería como antes.
+- Iconos uniformes, como en macOS: cada app, carpeta y la Papelera pueden ir
+  sobre el mismo fondo redondeado que Inicio, iluminado desde arriba y con
+  una sombra suave, con el dibujo centrado y del mismo tamaño (Ajustes → Dock
+  → Estilo de los iconos). Un dibujo de un solo color pasa a ser un glifo
+  blanco sobre un fondo vivo de ese color; cualquier otro conserva sus
+  colores sobre un fondo blanco; los iconos que ya son un cuadrado llenan su
+  fondo en vez de quedar enmarcados. Clic derecho en un icono → Color del
+  icono para elegir otro color, cualquiera, o ningún fondo para esa app.
+  Elegir un color redibuja solo ese icono (#195).
 - La tarjeta del tiempo en el Dock puede ser compacta: solo la temperatura y
   el cielo, en una tarjeta más corta (Ajustes → Dock → Clima → Compacto). En
   un Dock lateral ya se dibujaba compacta (#198).

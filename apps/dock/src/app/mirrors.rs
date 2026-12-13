@@ -271,6 +271,7 @@ impl App {
             indicators: self.config.show_indicators,
             widgets: Vec::new(),
             weather_compact: false,
+            tiles: self.icon_tiles(),
             entries: self.entries_on_display(monitor.screen),
         };
         if self.dock_mirrors[index]
@@ -632,6 +633,7 @@ impl App {
             Role::App => self.click_app_on(id, Some(screen)),
             Role::Start if id.starts_with("muelle:status:") => Some(Outside::OpenStatus(id)),
             Role::Start => Some(Outside::OpenStart),
+            Role::Launchpad => Some(Outside::OpenLaunchpad),
             Role::Window => window_of(&id).and_then(|w| self.activating(vec![w])),
             Role::Folder | Role::PinnedFolder | Role::Trash | Role::Shortcuts => {
                 Some(Outside::Open(id))

@@ -20,12 +20,13 @@ use super::{
     App, CMD_ADD_FOLDER, CMD_ADD_SEPARATOR, CMD_CLOSE_WINDOW, CMD_EMPTY_BIN, CMD_END_TASK,
     CMD_FOLDER_SORT_ADDED, CMD_FOLDER_SORT_KIND, CMD_FOLDER_SORT_MODIFIED, CMD_FOLDER_SORT_NAME,
     CMD_FOLDER_VIEW_FAN, CMD_FOLDER_VIEW_GRID, CMD_FOLDER_VIEW_LIST, CMD_FORGET_RECENT,
-    CMD_HIDE_FIXED, CMD_JUMP, CMD_OPEN, CMD_PINNED_FOLDER_REMOVE, CMD_QUIT_APP, CMD_QUIT_DOCK,
-    CMD_REMOVE_FOLDER, CMD_REMOVE_SEPARATOR, CMD_REVEAL, CMD_RUN_AS_ADMIN, CMD_SETTINGS,
-    CMD_SHOW_DESKTOP, CMD_TASK_MANAGER, CMD_TASKBAR_SETTINGS, CMD_TOGGLE_HIDING, CMD_TOGGLE_PIN,
-    CMD_UNGROUP, CMD_WINDOW, CMD_WINDOWS_SETTINGS, MAIN_WINDOW, MENU_TITLE_CHARS, MENU_WINDOWS,
-    MenuRequest, MenuTarget, Outside, Role, Stage,
+    CMD_HIDE_FIXED, CMD_ICON_COLOR, CMD_JUMP, CMD_OPEN, CMD_PINNED_FOLDER_REMOVE, CMD_QUIT_APP,
+    CMD_QUIT_DOCK, CMD_REMOVE_FOLDER, CMD_REMOVE_SEPARATOR, CMD_REVEAL, CMD_RUN_AS_ADMIN,
+    CMD_SETTINGS, CMD_SHOW_DESKTOP, CMD_TASK_MANAGER, CMD_TASKBAR_SETTINGS, CMD_TOGGLE_HIDING,
+    CMD_TOGGLE_PIN, CMD_UNGROUP, CMD_WINDOW, CMD_WINDOWS_SETTINGS, MAIN_WINDOW, MENU_TITLE_CHARS,
+    MENU_WINDOWS, MenuRequest, MenuTarget, Outside, Role, Stage,
     events::menu_bar_refresh,
+    icon_tiles,
     lifecycle::{main_window, request_quit},
     preferences::{
         explorer_id, fixed_item_preference, forget_shortcuts_folder, hide_fixed_item, save_settings,
@@ -109,6 +110,7 @@ pub(super) fn run_outside(outside: Outside) {
             }
             _ => launcher::open_sound_output(),
         },
+        Outside::OpenLaunchpad => crate::search_worker::open_launchpad(),
         Outside::Activate(windows) => launcher::activate(&windows),
         Outside::Minimize(windows) => launcher::minimize(&windows),
         Outside::Reveal(path) => submit(ShellAction::Reveal { path }),
@@ -213,6 +215,15 @@ pub(super) fn run_outside(outside: Outside) {
                 muelle_shell::log::line(&format!("cambiar teclado: {error}"));
                 shell_work::notify_not_started();
             }
+            menu_bar_refresh();
+        }
+        Outside::StatusMenu {
+            gfx,
+            anchor,
+            look,
+            kind,
+        } => {
+            super::status_menus::show(&gfx, anchor, look, kind);
             menu_bar_refresh();
         }
         Outside::IslandMenu {
@@ -327,6 +338,22 @@ pub(super) fn run_outside(outside: Outside) {
                     app.pin_folder(path)?;
                 }
                 Ok(())
+            });
+        }
+        Outside::PickIconColor { id, initial } => {
+            with_app("elegir color del icono", |app| {
+                app.menu_open = true;
+                app.render()
+            });
+            let chosen = icon_tiles::pick_color(main_window(), initial);
+            with_app("color del icono elegido", |app| {
+                app.after_menu()?;
+                match chosen {
+                    Some(color) => {
+                        app.set_icon_plate(&id, Some(muelle_config::IconPlate::Color(color)))
+                    }
+                    None => Ok(()),
+                }
             });
         }
         Outside::DragFile(path) => {
@@ -458,7 +485,10 @@ impl App {
             Some((id, role, rect)) => {
                 let windows = self.windows_of(&id);
                 let anchor = stage.beside(rect, gap);
-                let (items, end_task, jump) = self.entry_menu(&id, role, &windows);
+                let (mut items, end_task, jump) = self.entry_menu(&id, role, &windows);
+                if self.config.icon_tiles && icon_tiles::tiled(role) {
+                    icon_tiles::add_item(&mut items);
+                }
                 (
                     MenuTarget::Entry {
                         id,
@@ -637,7 +667,7 @@ impl App {
             Role::Separator => {
                 items.push(MenuItem::action(CMD_REMOVE_SEPARATOR, t.remove_from_dock));
             }
-            Role::Start => items.push(MenuItem::action(CMD_OPEN, t.open)),
+            Role::Start | Role::Launchpad => items.push(MenuItem::action(CMD_OPEN, t.open)),
             Role::Window => {
                 items.push(MenuItem::action(CMD_OPEN, t.open));
                 items.push(MenuItem::Separator);
@@ -737,6 +767,9 @@ impl App {
         if matches!(&target, MenuTarget::Clock) {
             return self.clock_command(command);
         }
+        if let MenuTarget::IconColor { id } = target {
+            return self.icon_color_command(id, command);
+        }
         let MenuTarget::Entry {
             id,
             role,
@@ -761,6 +794,8 @@ impl App {
             };
         };
         Ok(match command {
+            // The colors open where this menu was.
+            CMD_ICON_COLOR => self.icon_color_menu(id, point),
             CMD_OPEN if role == Role::Group => {
                 self.open_group_view(&id)?;
                 None
@@ -775,6 +810,7 @@ impl App {
             }
             CMD_OPEN if id.starts_with("muelle:status:") => Some(Outside::OpenStatus(id.clone())),
             CMD_OPEN if role == Role::Start => Some(Outside::OpenStart),
+            CMD_OPEN if role == Role::Launchpad => Some(Outside::OpenLaunchpad),
             CMD_OPEN if role == Role::Window => {
                 window_of(&id).and_then(|hwnd| self.activating(vec![hwnd]))
             }

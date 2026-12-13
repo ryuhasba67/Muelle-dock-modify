@@ -38,6 +38,10 @@ export type DockDensity = "compact" | "normal" | "spacious";
 export type DockAutoHideSpeed = "smooth" | "normal" | "fast";
 /** View of the existing two settings; saved atomically as a mutually exclusive pair. */
 export type DockHidingMode = "visible" | "automatic" | "intelligent";
+/** What icon tiles are made of. */
+export type IconTileStyle = "light" | "dark" | "tinted";
+/** Icons as they are, or on tiles (`iconTiles`), on the Dock and Launchpad. */
+export type IconStyle = "original" | IconTileStyle;
 /** `auto` follows Windows' light or dark mode. */
 export type Appearance =
   | "auto"
@@ -60,6 +64,7 @@ export interface WeatherCity { label: string; latitudeE2: number; longitudeE2: n
 
 export type SearchMonitor = "mouse" | "active" | "primary";
 export type SearchEngine = "google" | "bing" | "duckduckgo" | "brave" | "ecosia" | "startpage" | "custom";
+export type SearchStyle = "spotlight" | "launchpad" | "both";
 export type SearchTheme = "dock" | "windows" | "light" | "dark";
 export interface SearchKeyword {
   word: string;
@@ -72,6 +77,10 @@ export interface SearchConfig {
   hotkey: string;
   monitor: SearchMonitor;
   keepQuery: boolean;
+  style: SearchStyle;
+  windowsKey: boolean;
+  launchBlur: boolean;
+  launchDim: number;
   theme: SearchTheme;
   glass: boolean;
   opacity: number;
@@ -140,6 +149,14 @@ export interface Config {
   /** Space between the dock and maximized windows; 0 lets them touch. */
   dockWindowGap?: number;
   dockDensity: DockDensity;
+  /** Every app, folder and the Trash on the same rounded tile (#195). */
+  iconTiles?: boolean;
+  iconTileStyle?: IconTileStyle;
+  /** `#rrggbb` for tinted tiles; empty follows Windows' accent. */
+  iconTint?: string;
+  /** Tiles chosen by hand from an icon's menu: `#rrggbb`, or `none` to keep
+   * that icon as it is. Keyed by the Dock item's id. */
+  iconTileColors?: Record<string, string>;
   dockAutoHideSpeed: DockAutoHideSpeed;
   showStart: boolean;
   showTrash: boolean;

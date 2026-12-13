@@ -242,6 +242,7 @@ impl App {
             | Role::PinnedFolder
             | Role::Group
             | Role::Start
+            | Role::Launchpad
             | Role::Window
             | Role::Shortcuts
             | Role::Separator => DropAction::Nothing,

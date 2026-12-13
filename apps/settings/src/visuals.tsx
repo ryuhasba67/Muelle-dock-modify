@@ -198,6 +198,43 @@ export function MusicVisualizerPreview({ on }: { on: boolean }) {
   </span>;
 }
 
+/** A screen with the search window, the launcher's grid, or both. */
+export function LaunchStylePreview({ style }: { style: "spotlight" | "launchpad" | "both" }) {
+  const bar = (y: number) => <rect x="34" y={y} width="52" height="8" rx="4" fill="currentColor" opacity=".55" />;
+  const grid = (top: number, rows: number) => Array.from({ length: rows * 5 }, (_, i) => (
+    <rect key={i} x={32 + (i % 5) * 12} y={top + Math.floor(i / 5) * 11} width="8" height="8" rx="2" fill="var(--accent)" />
+  ));
+  return <svg className="preview-speed" viewBox="0 0 120 48">
+    {style === "spotlight" ? <>
+      {bar(6)}
+      {[18, 26, 34].map((y) => <rect key={y} x="34" y={y} width="52" height="5" rx="2" fill="currentColor" opacity=".25" />)}
+    </> : null}
+    {style === "launchpad" ? <>{bar(3)}{grid(15, 3)}</> : null}
+    {style === "both" ? <>{bar(4)}{bar(15)}{grid(27, 2)}</> : null}
+  </svg>;
+}
+
+const TINTS = ["#0a84ff", "#bf5af2", "#ff375f", "#ff9f0a", "#30d158", "#8e8e93"];
+
+/** The colours tinted icons can take; an empty value follows Windows. */
+export function TintSwatches({ value, auto, custom, onChange }: {
+  value: string;
+  auto: string;
+  custom: string;
+  onChange: (value: string) => void;
+}) {
+  const own = value !== "" && !TINTS.includes(value);
+  return <span className="tint-swatches">
+    <button type="button" className="push" aria-pressed={value === ""} onClick={() => onChange("")}>{auto}</button>
+    {TINTS.map((tint) => (
+      <button key={tint} type="button" className="tint-swatch" aria-label={tint} aria-pressed={value === tint}
+        style={{ background: tint }} onClick={() => onChange(tint)} />
+    ))}
+    <input type="color" className="tint-swatch" aria-label={custom} title={custom} data-chosen={own}
+      value={value || "#0a84ff"} onChange={(event) => onChange(event.currentTarget.value)} />
+  </span>;
+}
+
 /** The left end of the menu bar with one look of the icon. */
 export function MenuIconPreview({ icon, picture }: { icon: "ring" | "windows" | "macos" | "custom"; picture?: string | null }) {
   return <span className="preview-menu-icon">
@@ -370,6 +407,37 @@ export function DockClockPreview({ on, weather, order, locale, wallpaper }: {
 /** A fixed dock item with its own icon, as the dock shows it. Start is drawn
  * as the dock draws it (`Gfx::start_brush`): a blue tile, top to bottom
  * lighter to deeper, with the white Windows logo. */
+/** Generic one-color art, as the Dock turns it into a white glyph. */
+const SEND_GLYPH = <svg viewBox="0 0 48 48" aria-hidden="true">
+  <path d="M7 23.5 40 9 31 40l-8.5-11.5z" fill="currentColor" />
+  <path d="m22.5 28.5 7.5-9.5" stroke="#000" strokeOpacity=".18" strokeWidth="2.5" strokeLinecap="round" />
+</svg>;
+const CHAT_GLYPH = <svg viewBox="0 0 48 48" aria-hidden="true">
+  <path d="M24 9c-10.5 0-18 6.5-18 14.5 0 4.6 2.5 8.6 6.5 11.2L11 41l7.6-3.6c1.7.4 3.5.6 5.4.6 10.5 0 18-6.5 18-14.5S34.5 9 24 9z" fill="currentColor" />
+</svg>;
+
+/** Original icons, or each on its tile as the Dock draws it: one-color art
+ * in white on a tile of its color, any other art on a white tile. */
+export function IconStylePreview({ style, tint }: { style: "original" | "light" | "dark" | "tinted"; tint: string }) {
+  const tiles = style !== "original";
+  // `tile`: the tile's top and bottom colors; `white`: drawn as a glyph.
+  const items: { art: ReactNode; plain: string; tile: [string, string]; white?: boolean }[] = [
+    { art: <img src={explorerIcon} alt="" />, plain: "", tile: ["#ffffff", "#e7e7ec"] },
+    { art: SEND_GLYPH, plain: "#1f7ff2", tile: ["#6cb8ff", "#1e74ee"], white: true },
+    { art: CHAT_GLYPH, plain: "#2fbf58", tile: ["#7ee08a", "#26b04c"], white: true },
+    { art: <img src={trashIcon} alt="" />, plain: "", tile: ["#ffffff", "#e7e7ec"] },
+  ];
+  return <span className="preview-density">
+    <span className="preview-dock preview-icon-style" data-tiles={tiles ? "" : undefined} data-style={style}
+      style={{ "--tint": tint || "var(--accent)" } as CSSProperties}>
+      <DockItemPreview item="start" />
+      {items.map(({ art, plain, tile, white }, index) => <span key={index} className="icon-style-item"
+        data-white={white ? "" : undefined}
+        style={{ "--plain": plain, "--tile-top": tile[0], "--tile-bottom": tile[1] } as CSSProperties}>{art}</span>)}
+    </span>
+  </span>;
+}
+
 export function DockItemPreview({ item }: { item: "start" | "explorer" | "downloads" | "trash" }) {
   if (item === "start") {
     return <svg className="dock-item" viewBox="0 0 48 48" aria-hidden="true">

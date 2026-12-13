@@ -545,11 +545,13 @@ impl App {
                     .any(|window| window.hwnd == front)
                     .then(|| app_overlap(stage.key.screen, dock, tracker::visible_rect(front)))
                     .flatten();
-                smart_covered(
-                    app_overlap,
-                    tracker::is_wallpaper(HWND(front as *mut _)),
-                    self.smart_hidden,
-                )
+                // The launcher shows the dock, whatever is behind it.
+                !tracker::is_launcher(HWND(front as *mut _))
+                    && smart_covered(
+                        app_overlap,
+                        tracker::is_wallpaper(HWND(front as *mut _)),
+                        self.smart_hidden,
+                    )
             });
         if covered != self.smart_hidden {
             self.smart_hidden = covered;

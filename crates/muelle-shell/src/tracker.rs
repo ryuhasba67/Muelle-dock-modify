@@ -547,7 +547,7 @@ pub fn foreground_is_fullscreen(screen: RECT) -> bool {
         }
         let mut pid = 0u32;
         GetWindowThreadProcessId(hwnd, Some(&mut pid));
-        if pid == GetCurrentProcessId() {
+        if pid == GetCurrentProcessId() || is_launcher(hwnd) {
             return false;
         }
         // The same hosts also keep a screen-sized surface on screen while
@@ -640,6 +640,17 @@ fn is_shell_overlay_host(image: &str) -> bool {
         .get(..11)
         .is_some_and(|root| root.eq_ignore_ascii_case(r"C:\Windows\"));
     system && HOSTS.iter().any(|host| name.eq_ignore_ascii_case(host))
+}
+
+/// Muelle's full-screen launcher, which runs in a process of its own and keeps
+/// the dock and the bar on screen.
+pub fn is_launcher(hwnd: HWND) -> bool {
+    let mut class = [0u16; 32];
+    // SAFETY: Reads into the buffer passed.
+    let length =
+        unsafe { windows::Win32::UI::WindowsAndMessaging::GetClassNameW(hwnd, &mut class) };
+    let length = usize::try_from(length).unwrap_or(0);
+    String::from_utf16_lossy(&class[..length]) == "MuelleSearchWindow"
 }
 
 fn fullscreen_owner_chain(mut hwnd: HWND, screen: RECT) -> bool {
